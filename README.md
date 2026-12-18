@@ -1,8 +1,8 @@
 # GitHub Issue Triage Agent
 
-An LLM-powered agent that investigates GitHub issues, retrieves relevant repository context, and helps developers understand potential causes and identify troubleshooting steps.
+An LLM-powered agent that retrieves GitHub issues and helps developers understand reported problems through automated issue analysis.
 
-The project explores practical LLM application development, including API integration, provider abstraction, tool calling, and evidence-based issue analysis.
+The project explores practical LLM application development, including API integration, provider abstraction, function calling, tool execution, and multi-step agent orchestration.
 
 ## Current Features
 
@@ -12,8 +12,9 @@ The project explores practical LLM application development, including API integr
 - **Configuration Management:** Load provider settings and API credentials through environment variables.
 - **LLM Tool Calling:** Allow the LLM to request GitHub API operations through function calling, with application-side tool execution.
 - **Agent Orchestration:** Manage multi-step LLM interactions, tool execution, conversation history, and final issue analysis.
+- **Execution Limits:** Restrict tool-calling rounds to prevent uncontrolled execution.
 - **Tool Validation and Error Handling:** Validate tool names and arguments, handle execution and API errors, and return structured error information to the LLM.
-- **Unit Testing:** Test GitHub integration, configuration, and LLM provider behavior, tool execution, and agent orchestration using pytest.
+- **Unit Testing:** Use pytest to test GitHub integration, configuration, LLM provider behavior, tool execution, and agent orchestration.
 
 ## Planned Features
 - **Repository Context Retrieval:** Retrieve repository documentation, including README files, to provide additional project context.
@@ -143,12 +144,13 @@ The project is being developed incrementally, starting with the core integration
 - [x] NVIDIA GLM-5.3-Flash integration
 - [x] LLM function/tool calling
 - [x] Tool registration, argument validation, and execution
+- [x] Tool-calling execution limits
 - [x] Multi-step agent orchestration
 - [x] Error handling and recovery
 - [ ] Repository README retrieval
 - [ ] Related issue search
 - [ ] Evidence-backed diagnosis
-- [ ] Structured triage reports.
+- [ ] Structured triage reports
 - [ ] Docker containerization
 
 ---
