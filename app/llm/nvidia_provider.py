@@ -43,3 +43,29 @@ class NvidiaProvider(LLMProvider):
         )
 
         return response.choices[0].message.content or ""
+
+
+    def chat(
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+    ):
+        """Send a conversation to NVIDIA, optionally with tools."""
+
+        request_params = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": 1024,
+            "temperature": 0.5,
+        }
+
+        if tools:
+            request_params["tools"] = tools
+            # up to the model to decide whether to request a tool or not
+            request_params["tool_choice"] = "auto"
+
+        response = self.client.chat.completions.create(
+            **request_params
+        )
+
+        return response.choices[0].message
