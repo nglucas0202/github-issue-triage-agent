@@ -1,9 +1,8 @@
-
 import pytest
 import requests
+import base64
 from unittest.mock import Mock, patch
-from app.integrations.github import parse_issue_url
-from app.integrations.github import get_issue
+from app.integrations.github import parse_issue_url, get_issue, get_repository_readme, get_issue_comments
 
 
 def test_parse_valid_issue_url():
@@ -104,3 +103,92 @@ def test_get_issue_timeout(mock_get):
         get_issue(
             "https://github.com/example/project/issues/123"
         )
+
+
+
+@patch("app.integrations.github.requests.get")
+def test_get_repository_readme(mock_get):
+    readme_content = "# Test Repository\n\nThis is a test README."
+
+    # convert into bytes
+    bytes_content = readme_content.encode("utf-8")
+    # encoded into Base64
+    base64_content = base64.b64encode(bytes_content)
+    # convert into string
+    encoded_content = base64_content.decode("utf-8")
+
+    mock_response = Mock()
+    mock_response.json.return_value = {
+        "content": encoded_content
+    }
+
+    mock_get.return_value = mock_response
+
+    result = get_repository_readme("owner", "repo")
+
+    assert result == readme_content
+
+    mock_get.assert_called_once_with(
+        "https://api.github.com/repos/owner/repo/readme",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+        timeout=15,
+    )
+
+
+@patch("app.integrations.github.requests.get")
+def test_get_issue_comments(mock_get):
+    mock_response = Mock()
+    mock_response.json.return_value = [
+        {
+            "user": {"login": "alice"},
+            "body": "I can reproduce this issue.",
+            "created_at": "2025-01-01T12:00:00Z",
+            "html_url": "https://github.com/example/project/issues/123#issuecomment-1",
+        },
+        {
+            "user": {"login": "bob"},
+            "body": "I submitted a fix.",
+            "created_at": "2025-01-02T12:00:00Z",
+            "html_url": "https://github.com/example/project/issues/123#issuecomment-2",
+        },
+    ]
+    mock_get.return_value = mock_response
+
+    result = get_issue_comments("example", "project", 123)
+
+    assert len(result) == 2
+    assert result[0]["author"] == "alice"
+    assert result[0]["body"] == "I can reproduce this issue."
+    assert result[1]["author"] == "bob"
+    assert result[1]["body"] == "I submitted a fix."
+
+    mock_get.assert_called_once()
+
+
+@patch("app.integrations.github.requests.get")
+def test_get_issue_comments_empty(mock_get):
+    mock_response = Mock()
+    mock_response.json.return_value = []
+    mock_get.return_value = mock_response
+
+    result = get_issue_comments("example", "project", 123)
+
+    assert result == []
+    mock_get.assert_called_once()
+
+
+@patch("app.integrations.github.requests.get")
+def test_get_issue_comments_http_error(mock_get):
+    mock_response = Mock()
+    mock_response.raise_for_status.side_effect = requests.HTTPError(
+        "404 Client Error"
+    )
+    mock_get.return_value = mock_response
+
+    with pytest.raises(requests.HTTPError):
+        get_issue_comments("example", "project", 123)
+
+    mock_get.assert_called_once()    

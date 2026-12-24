@@ -63,6 +63,6 @@ def test_nvidia_chat():
         mock_client.chat.completions.create.assert_called_once_with(
             model=config.model,
             messages=messages,
-            max_tokens=1024,
+            max_tokens=4096,
             temperature=0.5,
         )

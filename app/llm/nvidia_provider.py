@@ -3,6 +3,9 @@ from openai import OpenAI
 
 from app.config import LLMConfig
 from app.llm.base import LLMProvider
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class NvidiaProvider(LLMProvider):
@@ -55,17 +58,32 @@ class NvidiaProvider(LLMProvider):
         request_params = {
             "model": self.model,
             "messages": messages,
-            "max_tokens": 1024,
+            "max_tokens": 4096,
             "temperature": 0.5,
         }
+
+        # TODO: Add provider-level error handling for API timeouts, rate limits, authentication failures, and service outages.
 
         if tools:
             request_params["tools"] = tools
             # up to the model to decide whether to request a tool or not
             request_params["tool_choice"] = "auto"
 
+        logger.debug(
+            "Sending request to NVIDIA LLM | Model: %s | Message count: %d | Tool count: %d",
+            self.model,
+            len(messages),
+            len(tools) if tools else 0,
+        )
+
         response = self.client.chat.completions.create(
             **request_params
+        )
+
+        logger.info(
+            "Received response from NVIDIA LLM | Model: %s | Finish reason: %s",
+            self.model,
+            response.choices[0].finish_reason,
         )
 
         return response.choices[0].message

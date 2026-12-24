@@ -1,9 +1,12 @@
 import requests
 from app.agent.triage import IssueTriageAgent
 from app.llm.factory import create_llm_provider
-
+from app.logging_config import setup_logging
 
 def main():
+    # initialize logging
+    setup_logging()
+
     print("GitHub Issue Triage Agent")
     print("-------------------------")
 
