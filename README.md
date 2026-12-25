@@ -1,27 +1,25 @@
 # GitHub Issue Triage Agent
 
-An LLM-powered agent that retrieves GitHub issues and helps developers understand reported problems through automated issue analysis.
+An LLM-powered agent that retrieves GitHub issues and repository context to help developers understand reported problems through automated issue analysis.
 
-The project explores practical LLM application development, including API integration, provider abstraction, function calling, tool execution, and multi-step agent orchestration.
+The project explores practical LLM application development, including API integration, provider abstraction, function calling, tool execution, multi-step agent orchestration, and containerization.
 
 ## Current Features
 
 - **GitHub Issue Retrieval:** Retrieve issue details from public GitHub repositories using the GitHub REST API.
+- **Repository Context Retrieval:** Retrieve repository README files to provide additional context for issue analysis.
+- **Issue Comment Retrieval:** Retrieve discussion comments to incorporate additional evidence and resolution details.
 - **LLM Provider Architecture:** Provider-independent interface and factory for supporting multiple LLM services.
 - **NVIDIA GLM Integration:** Generate responses using NVIDIA's hosted GLM-5.3-Flash model through its OpenAI-compatible API.
 - **Configuration Management:** Load provider settings and API credentials through environment variables.
 - **LLM Tool Calling:** Allow the LLM to request GitHub API operations through function calling, with application-side tool execution.
 - **Agent Orchestration:** Manage multi-step LLM interactions, tool execution, conversation history, and final issue analysis.
+- **Evidence-Based Analysis:** Structure issue analysis around summaries, potential root causes, supporting evidence, proposed solutions, and confidence levels.
 - **Execution Limits:** Restrict tool-calling rounds to prevent uncontrolled execution.
 - **Tool Validation and Error Handling:** Validate tool names and arguments, handle execution and API errors, and return structured error information to the LLM.
+- **Structured Logging:** Record execution IDs, agent activity, and tool calls to the console and rotating log files.
+- **Docker Support:** Build and run the application in a container.
 - **Unit Testing:** Use pytest to test GitHub integration, configuration, LLM provider behavior, tool execution, and agent orchestration.
-
-## Planned Features
-- **Repository Context Retrieval:** Retrieve repository documentation, including README files, to provide additional project context.
-- **Related Issue Search:** Find potentially related or duplicate issues to support troubleshooting.
-- **Evidence-Based Diagnosis:** Connect findings from GitHub issues and repository context to potential explanations and troubleshooting suggestions.
-- **Structured Triage Reports:** Generate consistent, actionable summaries with supporting evidence, likely causes, and recommended next steps.
-- **Containerization:** Package the application using Docker.
 
 ## Technology Stack
 
@@ -33,8 +31,9 @@ The project explores practical LLM application development, including API integr
 | HTTP Client | Requests |
 | Configuration | python-dotenv |
 | Testing | pytest, unittest.mock |
+| Logging | Python logging, RotatingFileHandler |
+| Containerization | Docker |
 | Version Control | Git, GitHub |
-| Containerization | Docker (planned) |
 
 ## Project Structure
 
@@ -53,6 +52,8 @@ github-issue-triage-agent/
 │   │   ├── factory.py
 │   │   └── nvidia_provider.py
 │   ├── config.py
+│   ├── logging_config.py
+│   ├── logging_context.py
 │   └── main.py
 ├── scripts/
 │   └── check_nvidia_connection.py
@@ -62,8 +63,10 @@ github-issue-triage-agent/
 │   ├── test_github.py
 │   ├── test_nvidia_provider.py
 │   └── test_tools.py
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
+├── Dockerfile
 ├── README.md
 └── requirements.txt
 ```
@@ -72,7 +75,7 @@ github-issue-triage-agent/
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.13+
 - Git
 - An NVIDIA API key with access to hosted inference for GLM-5.3-Flash
 
@@ -132,12 +135,68 @@ python scripts/check_nvidia_connection.py
 
 This manual check requires a valid NVIDIA API key and an available hosted inference endpoint.
 
-## Development Status
+### 6. Run the application
 
-The project is being developed incrementally, starting with the core integrations and testing infrastructure before implementing the agent workflow.
+```powershell
+python -m app.main
+```
+
+Enter a public GitHub issue URL when prompted.
+
+## Running with Docker
+
+Docker packages the application and its Python dependencies into a container, providing a consistent runtime environment.
+
+### 1. Build the Docker image
+
+```bash
+docker build -t github-issue-triage-agent:v0.3.0 .
+```
+
+### 2. Run automated tests inside the container
+
+```bash
+docker run --rm \
+  --env-file .env.example \
+  -e NVIDIA_API_KEY=test-key-for-tests \
+  --entrypoint pytest \
+  github-issue-triage-agent:v0.3.0 \
+  -v
+```
+
+The test suite uses mocked external services. The dummy API key satisfies configuration validation without requiring a real NVIDIA credential.
+
+### 3. Run the application
+
+```bash
+docker run --rm -it \
+  --env-file .env \
+  -v "$(pwd)/logs:/app/logs" \
+  github-issue-triage-agent:v0.3.0
+```
+
+Enter a public GitHub issue URL when prompted.
+
+### 4. Persist application logs
+
+The volume mount:
+
+```bash
+-v "$(pwd)/logs:/app/logs"
+```
+
+maps the host's `logs/` directory to the container's `/app/logs/` directory.
+
+This allows application logs to remain accessible in the project workspace after the container exits.
+
+**Note:** Keep `.env` out of version control. Never bake API credentials into the Docker image.
+
+## Development Status
 
 - [x] Python project structure and environment setup
 - [x] GitHub REST API integration
+- [x] Repository README retrieval
+- [x] GitHub issue comments retrieval
 - [x] GitHub integration unit tests
 - [x] LLM provider abstraction and factory
 - [x] Environment-based configuration
@@ -146,12 +205,25 @@ The project is being developed incrementally, starting with the core integration
 - [x] Tool registration, argument validation, and execution
 - [x] Tool-calling execution limits
 - [x] Multi-step agent orchestration
+- [x] Evidence-based issue analysis
 - [x] Error handling and recovery
-- [ ] Repository README retrieval
+- [x] Structured logging and execution tracking
+- [x] Docker containerization and testing
+- [ ] Retrieval-Augmented Generation (RAG)
+  - [ ] Document ingestion and chunking
+  - [ ] Embedding generation and vector search
+  - [ ] Context retrieval and grounding
+- [ ] Model Context Protocol (MCP)
+  - [ ] MCP server implementation
+  - [ ] Expose GitHub operations as MCP tools
+  - [ ] Integrate MCP tools with the agent
+- [ ] CI/CD and container registry
+  - [ ] GitHub Actions
+  - [ ] Google Cloud Build integration
+  - [ ] Google Artifact Registry    
+- [ ] Google Cloud Run  
 - [ ] Related issue search
-- [ ] Evidence-backed diagnosis
-- [ ] Structured triage reports
-- [ ] Docker containerization
+- [ ] Expanded evidence retrieval and diagnosis
 
 ---
 
