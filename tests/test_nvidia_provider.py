@@ -65,4 +65,5 @@ def test_nvidia_chat():
             messages=messages,
             max_tokens=4096,
             temperature=0.5,
+            reasoning_effort="low",
         )

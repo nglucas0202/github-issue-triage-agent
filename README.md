@@ -273,10 +273,10 @@ This allows application logs to remain accessible in the project workspace after
   - [x] ChromaDB vector storage
   - [x] Repository-filtered semantic retrieval
   - [x] Initial qualitative retrieval evaluation
-- [ ] RAG-LLM integration
-  - [ ] Integrate retrieved documentation into LLM context
-  - [ ] Ground issue analysis in retrieved repository documentation
-  - [ ] Evaluate end-to-end answer quality and retrieval effectiveness
+- [x] RAG-LLM integration
+  - [x] Integrate retrieved documentation into LLM context
+  - [x] Ground issue analysis in retrieved repository documentation
+  - [x] Conduct initial qualitative end-to-end RAG evaluation
 - [ ] Model Context Protocol (MCP)
   - [ ] MCP server implementation
   - [ ] Expose GitHub operations as MCP tools
@@ -288,6 +288,10 @@ This allows application logs to remain accessible in the project workspace after
 - [ ] Google Cloud Run  
 - [ ] Related issue search
 - [ ] Expanded evidence retrieval and diagnosis
+- [ ] Expand end-to-end RAG evaluation across multiple GitHub issues,
+      including issues requiring repository-specific implementation
+      details, to assess improvements in diagnostic accuracy and
+      solution grounding.
 
 ---
 

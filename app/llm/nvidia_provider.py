@@ -60,6 +60,7 @@ class NvidiaProvider(LLMProvider):
             "messages": messages,
             "max_tokens": 4096,
             "temperature": 0.5,
+            "reasoning_effort": "low",
         }
 
         # TODO: Add provider-level error handling for API timeouts, rate limits, authentication failures, and service outages.
@@ -86,4 +87,7 @@ class NvidiaProvider(LLMProvider):
             response.choices[0].finish_reason,
         )
 
-        return response.choices[0].message
+        message = response.choices[0].message
+        message.finish_reason = response.choices[0].finish_reason
+
+        return message
