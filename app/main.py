@@ -1,6 +1,7 @@
 import requests
 from app.agent.triage import IssueTriageAgent
 from app.llm.factory import create_llm_provider
+from app.rag.retriever import Retriever
 from app.logging_config import setup_logging
 
 def main():
@@ -15,7 +16,8 @@ def main():
     try:
         llm_provider = create_llm_provider()
 
-        agent = IssueTriageAgent(llm_provider)
+        retriever = Retriever()
+        agent = IssueTriageAgent(llm_provider, retriever)
 
         print("\nAnalyzing GitHub issue...")
         analysis = agent.analyze_issue(issue_url)

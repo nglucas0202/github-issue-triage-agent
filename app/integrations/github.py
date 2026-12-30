@@ -1,6 +1,8 @@
 
 import re
+import os
 from urllib.parse import urlparse
+from app.config import get_excluded_doc_languages
 
 import requests
 import base64
@@ -9,6 +11,20 @@ import logging
 logger = logging.getLogger(__name__)
 
 GITHUB_API_BASE = "https://api.github.com"
+
+
+def _get_github_headers() -> dict:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+    github_token = os.getenv("GITHUB_TOKEN")
+
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+
+    return headers
 
 
 def parse_issue_url(issue_url: str) -> tuple[str, str, int]:
@@ -73,6 +89,7 @@ def get_issue(issue_url: str) -> dict:
         "number": data["number"],
         "title": data["title"],
         "body": data["body"],
+        "repository": f"{owner}/{repo}",
         "state": data["state"],
         "url": data["html_url"],
         "author": data["user"]["login"],
@@ -92,10 +109,7 @@ def get_repository_readme(owner: str, repo: str) -> str:
         f"{owner}/{repo}/readme"
     )
 
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
+    headers = _get_github_headers()
 
     logger.debug("Requesting repository README: %s/%s", owner, repo)
 
@@ -161,4 +175,150 @@ def get_issue_comments(owner: str, repo: str, issue_number: int) -> list[dict]:
             "url": comment["html_url"],
         }
         for comment in data
-    ]    
+    ] 
+
+
+"""Retrieve a repository's default branch."""
+def get_repository_default_branch(owner: str, repo: str) -> str:
+
+    endpoint = f"{GITHUB_API_BASE}/repos/{owner}/{repo}"
+
+    headers = _get_github_headers()
+
+    logger.debug(
+        "Requesting repository metadata: %s/%s",
+        owner,
+        repo,
+    )
+
+    response = requests.get(
+        endpoint,
+        headers=headers,
+        timeout=15,
+    )
+    response.raise_for_status()
+
+    data = response.json()
+    default_branch = data["default_branch"]
+
+    logger.info(
+        "Retrieved default branch for %s/%s: %s",
+        owner,
+        repo,
+        default_branch,
+    )
+
+    return default_branch
+
+
+"""Retrieve README.md and Markdown files under docs/."""
+def get_repository_markdown_files(owner: str, repo: str) -> list[str]:
+
+    default_branch = get_repository_default_branch(owner, repo)
+
+    endpoint = (
+        f"{GITHUB_API_BASE}/repos/"
+        f"{owner}/{repo}/git/trees/{default_branch}"
+    )
+
+    headers = _get_github_headers()
+
+    logger.debug(
+        "Requesting repository file tree: %s/%s (%s)",
+        owner,
+        repo,
+        default_branch,
+    )
+
+    response = requests.get(
+        endpoint,
+        headers=headers,
+        params={"recursive": "1"},
+        timeout=15,
+    )
+    response.raise_for_status()
+
+    data = response.json()
+
+    # fail the call if return truncated tree
+    if data.get("truncated", False):
+        raise RuntimeError(
+            f"Repository tree is truncated for {owner}/{repo}. "
+            "Cannot safely discover all documentation files."
+        )
+
+    markdown_files = []
+    excluded_languages = get_excluded_doc_languages()
+
+    for item in data["tree"]:
+        if item["type"] != "blob":
+            continue
+
+        path = item["path"]
+
+        is_root_readme = path.lower() == "readme.md"
+
+        is_docs_markdown = (
+            path.startswith("docs/")
+            and path.lower().endswith(".md")
+            and not any(
+                path.startswith(f"docs/{language}/")
+                for language in excluded_languages
+            )
+        )
+
+        if is_root_readme or is_docs_markdown:
+            markdown_files.append(path)
+
+    logger.info(
+        "Found %d documentation files in %s/%s",
+        len(markdown_files),
+        owner,
+        repo,
+    )
+
+    return markdown_files
+
+
+"""Retrieve and decode a repository file."""
+def get_repository_file_content(owner: str, repo: str, path: str) -> str:
+
+    endpoint = (
+        f"{GITHUB_API_BASE}/repos/"
+        f"{owner}/{repo}/contents/{path}"
+    )
+
+    headers = _get_github_headers()
+
+    logger.debug(
+        "Requesting repository file: %s/%s/%s",
+        owner,
+        repo,
+        path,
+    )
+
+    response = requests.get(
+        endpoint,
+        headers=headers,
+        timeout=30,
+    )
+    response.raise_for_status()
+
+    data = response.json()
+
+    if data.get("encoding") != "base64":
+        raise ValueError(
+            f"Unsupported file encoding for {path}: "
+            f"{data.get('encoding')}"
+        )
+
+    content = base64.b64decode(data["content"]).decode("utf-8")
+
+    logger.info(
+        "Successfully retrieved repository file: %s/%s/%s",
+        owner,
+        repo,
+        path,
+    )
+
+    return content

@@ -7,6 +7,155 @@ import json
 from app.logging_context import execution_id_context
 
 
+# Test analyze_issue with RAG
+@patch("app.agent.triage.get_issue")
+def test_agent_fetches_issue_directly_when_rag_enabled(mock_get_issue):
+    mock_llm = Mock()
+    mock_retriever = Mock()
+
+    mock_issue = {
+        "number": 123,
+        "title": "Application crashes on startup",
+        "body": "The application crashes when launched.",
+        "repository": "owner/repo",        
+        "state": "open",
+        "url": "https://github.com/owner/repo/issues/123",
+        "labels": ["bug"],
+    }
+
+    mock_get_issue.return_value = mock_issue
+
+    mock_retriever.retrieve.return_value = {
+        "documents": [[
+            "The application requires Python 3.13 or later."
+        ]],
+        "metadatas": [[
+            {
+                "repository": "owner/repo",
+                "file_path": "docs/setup.md",
+                "chunk_index": 0,
+            }
+        ]],
+        "distances": [[0.25]],
+    }
+
+    # Return a final response immediately, without requesting more tools.
+    mock_response = Mock()
+    mock_response.tool_calls = None
+    mock_response.content = "Issue analysis"
+
+    mock_llm.chat.return_value = mock_response    
+
+    agent = IssueTriageAgent(mock_llm, mock_retriever)
+    agent.analyze_issue(
+        "https://github.com/owner/repo/issues/123"
+    )
+
+    initial_messages = mock_llm.chat.call_args.kwargs["messages"]
+
+    user_message = initial_messages[1]["content"]
+
+    assert "The application requires Python 3.13 or later." in user_message
+    assert "docs/setup.md" in user_message
+
+    available_tools = mock_llm.chat.call_args.kwargs["tools"]
+
+    tool_names = [
+        tool["function"]["name"]
+        for tool in available_tools
+    ]
+
+    assert "get_issue" not in tool_names
+    assert "get_repository_readme" in tool_names
+    assert "get_issue_comments" in tool_names
+
+    mock_get_issue.assert_called_once_with(
+        "https://github.com/owner/repo/issues/123"
+    )
+
+    mock_retriever.retrieve.assert_called_once_with(
+    query=(
+        "Issue title: Application crashes on startup\n"
+        "Issue description: The application crashes when launched.\n"
+        "Issue labels: bug"
+    ),
+    repository="owner/repo",
+    n_results=5,
+)
+
+
+@patch("app.agent.triage.get_issue")
+def test_agent_handles_empty_retrieval_results(mock_get_issue):
+    mock_llm = Mock()
+    mock_retriever = Mock()
+
+    mock_get_issue.return_value = {
+        "number": 123,
+        "title": "Application crashes on startup",
+        "body": "The application crashes when launched.",
+        "state": "open",
+        "url": "https://github.com/owner/repo/issues/123",
+        "labels": ["bug"],
+        "repository": "owner/repo",
+    }
+
+    mock_retriever.retrieve.return_value = {
+        "documents": [[]],
+        "metadatas": [[]],
+        "distances": [[]],
+    }
+
+    mock_response = Mock()
+    mock_response.tool_calls = None
+    mock_response.content = "Issue analysis"
+
+    mock_llm.chat.return_value = mock_response
+
+    agent = IssueTriageAgent(mock_llm, mock_retriever)
+
+    result = agent.analyze_issue(
+        "https://github.com/owner/repo/issues/123"
+    )
+
+    assert result == "Issue analysis"
+
+    initial_messages = mock_llm.chat.call_args.kwargs["messages"]
+    user_message = initial_messages[1]["content"]
+
+    assert "Relevant repository documentation retrieved through RAG:" in user_message
+    assert "No relevant documentation found" in user_message
+
+
+def test_agent_works_without_rag():
+    mock_llm = Mock()
+
+    mock_response = Mock()
+    mock_response.tool_calls = None
+    mock_response.content = "Issue analysis"
+
+    mock_llm.chat.return_value = mock_response
+
+    agent = IssueTriageAgent(mock_llm, retriever=None)
+
+    result = agent.analyze_issue(
+        "https://github.com/owner/repo/issues/123"
+    )
+
+    assert result == "Issue analysis"
+
+    # Verify the LLM receives all GitHub tools, including get_issue.
+    available_tools = mock_llm.chat.call_args.kwargs["tools"]
+
+    tool_names = [
+        tool["function"]["name"]
+        for tool in available_tools
+    ]
+
+    assert "get_issue" in tool_names
+    assert "get_repository_readme" in tool_names
+    assert "get_issue_comments" in tool_names
+
+
 def test_agent_analyze_issue():
     test_issue_url = "https://github.com/test-owner/test-repo/issues/123"
 
@@ -14,6 +163,7 @@ def test_agent_analyze_issue():
         "number": 123,
         "title": "Application crashes on startup",
         "body": "The application crashes when launched.",
+        "repository": "test-owner/test-repo",
         "state": "open",
         "url": test_issue_url,
         "author": "test-user",

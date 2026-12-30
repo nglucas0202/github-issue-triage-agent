@@ -1,8 +1,10 @@
 # GitHub Issue Triage Agent
 
-An LLM-powered agent that retrieves GitHub issues and repository context to help developers understand reported problems through automated issue analysis.
+GitHub Issue Triage Agent is a Python-based AI agent that analyzes GitHub issues and provides structured, evidence-based triage reports.
 
-The project explores practical LLM application development, including API integration, provider abstraction, function calling, tool execution, multi-step agent orchestration, and containerization.
+The agent retrieves GitHub issue details, comments, and repository documentation, then uses an LLM to identify potential root causes and propose solutions.
+
+The project also includes a Retrieval-Augmented Generation (RAG) pipeline that ingests repository documentation, generates embeddings, and retrieves relevant documentation chunks using semantic similarity search. This provides a foundation for grounding issue analysis in repository-specific technical context.
 
 ## Current Features
 
@@ -21,6 +23,18 @@ The project explores practical LLM application development, including API integr
 - **Docker Support:** Build and run the application in a container.
 - **Unit Testing:** Use pytest to test GitHub integration, configuration, LLM provider behavior, tool execution, and agent orchestration.
 
+### RAG Pipeline
+
+- **Documentation ingestion:** Retrieves repository README files and Markdown documentation under `docs/` through the GitHub API.
+- **Configurable document filtering:** Supports excluding documentation directories for selected languages.
+- **Token-based chunking:** Splits documentation into overlapping chunks for focused retrieval.
+- **Provider-independent embeddings:** Supports Voyage AI and Jina AI embedding providers through a shared interface.
+- **Vector storage:** Stores document embeddings and metadata in ChromaDB.
+- **Semantic retrieval:** Retrieves relevant documentation chunks based on natural-language queries.
+- **Repository filtering:** Restricts retrieval to documentation belonging to the specified repository.
+- **Retrieval Evaluation:** See [RAG Retrieval Evaluation](docs/rag/retrieval-evaluation.md)
+  for initial qualitative retrieval results.
+
 ## Technology Stack
 
 | Category | Technologies |
@@ -30,10 +44,34 @@ The project explores practical LLM application development, including API integr
 | API Integration | GitHub REST API |
 | HTTP Client | Requests |
 | Configuration | python-dotenv |
+| Embeddings | Voyage AI, Jina AI |
+| Vector Database | ChromaDB |
+| Document Processing| tiktoken |
 | Testing | pytest, unittest.mock |
 | Logging | Python logging, RotatingFileHandler |
 | Containerization | Docker |
 | Version Control | Git, GitHub |
+
+### RAG Architecture
+
+**Documentation Ingestion**
+
+1. Retrieve repository README and Markdown documentation.
+2. Split documents into overlapping text chunks.
+3. Generate embeddings using the configured embedding provider.
+4. Store embeddings, document content, and metadata in ChromaDB.
+
+**Document Retrieval**
+
+1. Receive a natural-language query.
+2. Generate a query embedding using the configured embedding provider.
+3. Search ChromaDB for semantically similar document chunks.
+4. Apply repository metadata filtering.
+5. Return the most relevant documentation chunks.
+
+**Planned Integration**
+
+Retrieved documentation will be incorporated into the LLM's context to support repository-aware GitHub issue analysis.
 
 ## Project Structure
 
@@ -41,28 +79,43 @@ The project explores practical LLM application development, including API integr
 github-issue-triage-agent/
 ├── app/
 │   ├── agent/
-│   │   ├── __init__.py
-│   │   ├── tools.py
-│   │   └── triage.py
 │   ├── integrations/
-│   │   └── github.py
 │   ├── llm/
+│   ├── rag/
 │   │   ├── __init__.py
-│   │   ├── base.py
-│   │   ├── factory.py
-│   │   └── nvidia_provider.py
+│   │   ├── document_loader.py
+│   │   ├── embeddings.py
+│   │   ├── embedding_factory.py
+│   │   ├── voyage_provider.py
+│   │   ├── jina_provider.py
+│   │   ├── chunker.py
+│   │   ├── vector_store.py
+│   │   ├── ingestion.py
+│   │   └── retriever.py
 │   ├── config.py
 │   ├── logging_config.py
 │   ├── logging_context.py
 │   └── main.py
+├── docs/
+│   └── rag/
+│       └── retrieval-evaluation.md
 ├── scripts/
-│   └── check_nvidia_connection.py
+│   ├── check_nvidia_connection.py
+│   └── test_retrieval.py
 ├── tests/
 │   ├── test_agent.py
 │   ├── test_config.py
 │   ├── test_github.py
 │   ├── test_nvidia_provider.py
-│   └── test_tools.py
+│   ├── test_tools.py
+│   ├── test_document_loader.py
+│   ├── test_chunker.py
+│   ├── test_embedding_factory.py
+│   ├── test_voyage_provider.py
+│   ├── test_jina_provider.py
+│   ├── test_vector_store.py
+│   ├── test_ingestion.py
+│   └── test_retriever.py
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
@@ -119,6 +172,9 @@ NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL=z-ai/glm-5.3-flash
 ```
 
+An optional `GITHUB_TOKEN` can be configured to authenticate GitHub API
+requests and increase the available API rate limit.
+
 Never commit your `.env` file or expose API credentials.
 
 ### 5. Run the tests
@@ -150,7 +206,7 @@ Docker packages the application and its Python dependencies into a container, pr
 ### 1. Build the Docker image
 
 ```bash
-docker build -t github-issue-triage-agent:v0.3.0 .
+docker build -t github-issue-triage-agent:v0.4.0 .
 ```
 
 ### 2. Run automated tests inside the container
@@ -160,7 +216,7 @@ docker run --rm \
   --env-file .env.example \
   -e NVIDIA_API_KEY=test-key-for-tests \
   --entrypoint pytest \
-  github-issue-triage-agent:v0.3.0 \
+  github-issue-triage-agent:v0.4.0 \
   -v
 ```
 
@@ -172,7 +228,7 @@ The test suite uses mocked external services. The dummy API key satisfies config
 docker run --rm -it \
   --env-file .env \
   -v "$(pwd)/logs:/app/logs" \
-  github-issue-triage-agent:v0.3.0
+  github-issue-triage-agent:v0.4.0
 ```
 
 Enter a public GitHub issue URL when prompted.
@@ -209,10 +265,18 @@ This allows application logs to remain accessible in the project workspace after
 - [x] Error handling and recovery
 - [x] Structured logging and execution tracking
 - [x] Docker containerization and testing
-- [ ] Retrieval-Augmented Generation (RAG)
-  - [ ] Document ingestion and chunking
-  - [ ] Embedding generation and vector search
-  - [ ] Context retrieval and grounding
+- [x] Retrieval-Augmented Generation (RAG) infrastructure
+  - [x] Repository documentation ingestion
+  - [x] Configurable document filtering
+  - [x] Token-based document chunking
+  - [x] Embedding generation with Voyage AI and Jina AI
+  - [x] ChromaDB vector storage
+  - [x] Repository-filtered semantic retrieval
+  - [x] Initial qualitative retrieval evaluation
+- [ ] RAG-LLM integration
+  - [ ] Integrate retrieved documentation into LLM context
+  - [ ] Ground issue analysis in retrieved repository documentation
+  - [ ] Evaluate end-to-end answer quality and retrieval effectiveness
 - [ ] Model Context Protocol (MCP)
   - [ ] MCP server implementation
   - [ ] Expose GitHub operations as MCP tools
